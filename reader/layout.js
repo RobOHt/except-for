@@ -1,7 +1,7 @@
 // Words with positions -> line segments, and the left edge of a table's results column.
 
 /** @typedef {import('./pdf.js').Page} Page */
-/** @typedef {{ page: number, s: string, x: number, y: number, r: number, b: number, h: number }} Seg one printed run of words; r and b are its right and bottom edges */
+/** @typedef {{ page: number, s: string, x: number, y: number, r: number, b: number, h: number, parts: { s: string, x: number, r: number }[] }} Seg one printed run of words; r and b are its right and bottom edges */
 
 export const squash = s => String(s ?? '').replace(/[\u00a0\u2000-\u200b\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/[\u2010\u2011]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ').trim();
 
@@ -14,14 +14,23 @@ export function segments(/** @type {Page} */ page, n) {
     const sameLine = cur && Math.abs(it.y + it.h - cur.b) < h * 0.35;
     if (sameLine && gap > -h * 0.6 && gap < h * 0.9) {
       const space = gap > h * 0.12 || /\s$/.test(cur.s) || /^\s/.test(it.s);
-      cur.s += (space ? ' ' : '') + it.s; cur.r = Math.max(cur.r, right); cur.y = Math.min(cur.y, it.y); cur.h = Math.max(cur.h, it.h);
+      cur.s += (space ? ' ' : '') + it.s; cur.r = Math.max(cur.r, right); cur.y = Math.min(cur.y, it.y); cur.h = Math.max(cur.h, it.h); cur.parts.push({ s: it.s, x: it.x, r: right });
     } else {
-      cur = { page: n, s: it.s, x: it.x, y: it.y, r: right, b: it.y + it.h, h };
+      cur = { page: n, s: it.s, x: it.x, y: it.y, r: right, b: it.y + it.h, h, parts: [{ s: it.s, x: it.x, r: right }] };
       out.push(cur);
     }
   }
   for (const s of out) s.s = squash(s.s);
   return out.filter(s => s.s);
+}
+
+/** Cuts a run of words that was glued across the edge of a column because the gap was narrow. */
+export function cutAt(/** @type {Seg} */ s, left) {
+  if (s.x > left - 2 || s.r < left + 8) return [s];
+  const k = s.parts.findIndex((q, i) => i && q.x > left - 2 && q.x < left + 14 && q.x - s.parts[i - 1].r > s.h * 0.3);
+  if (k < 0) return [s];
+  const make = parts => ({ ...s, parts, s: squash(parts.map(q => q.s).join(' ')), x: parts[0].x, r: Math.max(...parts.map(q => q.r)) });
+  return [make(s.parts.slice(0, k)), make(s.parts.slice(k))];
 }
 
 /** Drops page headers and footers: the same words in the same spot of the margin on many pages. */
@@ -39,8 +48,16 @@ const PAGE_NO = /^(?:page\s*)?(?:\|\s*)?\d{1,3}(?:\s*(?:\||of)\s*\d{0,3})?$/i;
 const RESULT_HEADER = /^(?:(?:auditor'?s?|service auditor'?s?|summary of)\s+)?(?:tests?|testing)\s+results?(?:\s+of\s+controls?)?$|^results?\s+of\s+(?:the\s+)?(?:(?:service\s+)?auditor'?s?\s+)?(?:tests?|testing)(?:\s+of\s+controls?)?(?:\s+performed)?$|^results?$|^(?:test(?:ing)?\s+)?(?:results?|conclusion)(?:\s+of\s+test(?:s|ing)?)?$/i;
 const OTHER_HEADER = /\b(?:controls?|criteria|criterion|tests?|procedures?|activity|activities|ref|description)\b/i;
 
-/** The "Test Results" cell of a table header, if this page has one. It may be wrapped over several lines. */
 export const isResultHeader = s => RESULT_HEADER.test(s);
+
+/** Every "Test Results" heading on the page, top to bottom. A page can hold several tables. */
+export function resultHeaders(/** @type {Seg[]} */ segs) {
+  const out = []; let rest = segs;
+  for (let h = resultHeader(rest); h && out.length < 12; h = resultHeader(rest)) { out.push(h); const b = h; rest = rest.filter(s => !(s.x >= b.x - 1 && s.r <= b.r + 1 && s.y >= b.y - 1 && s.b <= b.b + 1)); }
+  return out.sort((a, b) => a.y - b.y);
+}
+
+/** The "Test Results" cell of a table header. It may be wrapped over several lines. */
 export function resultHeader(/** @type {Seg[]} */ segs) {
   for (let i = 0; i < segs.length; i++) {
     let s = '', box = null;
