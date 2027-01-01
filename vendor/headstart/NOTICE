@@ -1,0 +1,17 @@
+Headstart 20x
+Copyright 2026 Mycroft Technologies Inc.
+
+This product bundles data published by FedRAMP (General Services Administration)
+under CC0 1.0: Key Security Indicators and rules from the Consolidated Rules for 2026.
+It is not a FedRAMP tool and is not endorsed by FedRAMP.
+
+ISO/IEC 27001:2022 Annex A control identifiers and short titles are used to identify
+controls. The standard is published by ISO and IEC and is not reproduced here.
+
+Fonts: TASA Orbiter and Inter under the SIL Open Font License 1.1 (assets/LICENSE-*.txt).
+
+PDF text extraction: pdf.js, Copyright Mozilla Foundation, Apache License 2.0.
+
+Optional on-device reading: Gemma 4 E2B (Google), provided under and subject to the Gemma Terms of Use
+(https://ai.google.dev/gemma/terms); downloaded by the user at run time, not distributed here. WebGPU runtime
+by the Hugging Face webml community (gemma-4-webgpu-kernels), loaded at run time from Hugging Face.

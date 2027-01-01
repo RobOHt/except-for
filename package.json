@@ -1,1 +1,32 @@
-{"name":"except-for","private":true,"type":"module","version":"0.1.0","license":"Apache-2.0","dependencies":{"pdfjs-dist":"4.10.38"}}
+{
+  "name": "except-for",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "pdfjs-dist": "4.10.38",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource/spline-sans-mono": "^6.0.2",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "description": "Reads a SOC 2 report for what the auditor found, and shows each finding on its page",
+  "scripts": {
+    "dev": "vite --port 5199",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "types": "tsc --noEmit"
+  }
+}

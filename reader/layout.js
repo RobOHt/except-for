@@ -25,9 +25,9 @@ export function segments(/** @type {Page} */ page, n) {
 }
 
 /** Cuts a run of words that was glued across the edge of a column because the gap was narrow. */
-export function cutAt(/** @type {Seg} */ s, left) {
+export function cutAt(/** @type {Seg} */ s, left, edge) {
   if (s.x > left - 2 || s.r < left + 8) return [s];
-  const k = s.parts.findIndex((q, i) => i && q.x > left - 2 && q.x < left + 14 && q.x - s.parts[i - 1].r > s.h * 0.3);
+  const k = s.parts.findIndex((q, i) => i && Math.abs(q.x - edge) < 1.5 && q.x - s.parts[i - 1].r > s.h * 0.3);
   if (k < 0) return [s];
   const make = parts => ({ ...s, parts, s: squash(parts.map(q => q.s).join(' ')), x: parts[0].x, r: Math.max(...parts.map(q => q.r)) });
   return [make(s.parts.slice(0, k)), make(s.parts.slice(k))];
@@ -42,10 +42,10 @@ export function dropRunningText(/** @type {Seg[][]} */ pages, /** @type {{ heigh
   const margin = (s, i) => s.y < sizes[i].height * 0.13 || s.b > sizes[i].height * 0.87;
   return pages.map((p, i) => p.filter(s => !margin(s, i) || KEEP.test(s.s) || !(seen.get(key(s)) >= limit || PAGE_NO.test(s.s))));
 }
-const KEEP = /\b(?:results?|tests?|controls?|criteria|noted|exceptions?|deviations?)\b|^no\b/i;
+const KEEP = /^(?:CC|PI|A|C|P)\s?\d\.\d|^[A-Z]{2,8}-\d|^\d\.\d\.\d|\b(?:results?|tests?|controls?|criteria|noted|exceptions?|deviations?)\b|^no\b/i;
 const PAGE_NO = /^(?:page\s*)?(?:\|\s*)?\d{1,3}(?:\s*(?:\||of)\s*\d{0,3})?$/i;
 
-const RESULT_HEADER = /^(?:(?:auditor'?s?|service auditor'?s?|summary of)\s+)?(?:tests?|testing)\s+results?(?:\s+of\s+controls?)?$|^results?\s+of\s+(?:the\s+)?(?:(?:service\s+)?auditor'?s?\s+)?(?:tests?|testing)(?:\s+of\s+controls?)?(?:\s+performed)?$|^results?$|^(?:test(?:ing)?\s+)?(?:results?|conclusion)(?:\s+of\s+test(?:s|ing)?)?$/i;
+const RESULT_HEADER = /^(?:(?:auditor'?s?|service auditor'?s?|summary of)\s+)?(?:tests?|testing)\s+results?(?:\s+of\s+controls?)?$|^results?\s+of\s+(?:the\s+)?(?:(?:service\s+)?auditor'?s?\s+)?(?:tests?|testing)(?:\s+of\s+controls?)?(?:\s+performed)?$|^results?$|^(?:conclusions?|outcomes?)(?:\s+reached)?$|^(?:test(?:ing)?\s+)?(?:results?|conclusion)(?:\s+of\s+test(?:s|ing)?)?$/i;
 const OTHER_HEADER = /\b(?:controls?|criteria|criterion|tests?|procedures?|activity|activities|ref|description)\b/i;
 
 export const isResultHeader = s => RESULT_HEADER.test(s);

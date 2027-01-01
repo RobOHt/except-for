@@ -2,13 +2,17 @@
 agree on, and checks each disputed one against the page's own text, counting how often the words
 really stand there. What the count cannot settle is printed for a person, whose verdicts are below."""
 import json, pathlib, re, subprocess, sys
-ROOT = pathlib.Path("../mycroft-ref")
+ROOT = pathlib.Path("../mycroft-ref")   # the reports, kept out of the repository
 SETS = {"dev": ("reports", "geo", "labels-dev"), "sealed 1": ("heldout", "geo-held", "labels-held"), "sealed 2": ("sealed2", "geo-sealed2", "labels-sealed2")}
-SKIP = set()
+SKIP = set(json.loads((ROOT / "skip.json").read_text()))   # two invented samples, two excerpts
 norm = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+BOILER = re.compile(r"^(?:testing|thetest)ofthecontrolactivitydisclosedthat")
 def same(a, b):
-    a, b = sorted((norm(a), norm(b)), key=len)
-    return bool(a) and (a[:60] in b or a[-40:] in b)
+    a, b = sorted((BOILER.sub("", norm(a)), BOILER.sub("", norm(b))), key=len)
+    if not a: return False
+    if a[:45] in b: return True
+    grams = lambda s: {s[i:i + 12] for i in range(max(1, len(s) - 11))}
+    return len(grams(a) & grams(b)) >= 0.8 * len(grams(a))
 # decided with the page open: (report, page, start of the text) -> keep or drop, with the reason
 VERDICTS = json.loads(pathlib.Path(ROOT / "verdicts.json").read_text()) if (ROOT / "verdicts.json").exists() else {}
 key, open_ = {}, []
@@ -39,8 +43,8 @@ for split, (pdfs, geo, lab) in SETS.items():
                 if v["keep"]: out.append({**it, "kind": v.get("kind", it["kind"])})
                 continue
             if it["by"] == "both": out.append(it); continue
-            want = norm(it["text"])[:50]; here = sum(t.count(want) for t in raw[max(0, it["page"] - 1):it["page"]])
-            mine = sum(1 for o in items if o["page"] == it["page"] and norm(o["text"])[:50] == want)
+            want = norm(it["text"])[:110]; here = sum(t.count(want) for t in raw[max(0, it["page"] - 1):it["page"]])
+            mine = sum(1 for o in items if o["page"] == it["page"] and norm(o["text"])[:110] == norm(it["text"])[:110])
             if it["by"] == "reader" and here >= mine > 0 and len(want) > 15: out.append(it)
             else: open_.append((n, it["page"], it["by"], it["control"], f"on page {here}x, listed {mine}x", it["text"][:200]))
         key[n] = {"split": split, "items": out}

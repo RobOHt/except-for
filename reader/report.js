@@ -25,9 +25,9 @@ export function readReport(geometry) {
   const opinion = readOpinion(front);
   const type = readType(full.slice(0, 12), front, tests);
   return {
-    pages: geometry.length, readable: chars > geometry.length * 120, isSoc2: /\bsoc\s*2\b|trust\s+services\s+criteria/i.test(text.slice(0, 15).join(' ')),
+    pages: geometry.length, readable: chars > geometry.length * 120, sideways: geometry.reduce((n, p) => n + (p.sideways || 0), 0) > chars, isSoc2: /\bsoc\s*2\b|trust\s+services\s+criteria/i.test(text.slice(0, 15).join(' ')),
     type, period: readPeriod(full.slice(0, 12), type), categories: readCategories(full.slice(0, 12), tests), opinion, auditor: readAuditor(front, full),
-    results: tests.results, tablePages: tests.tablePages, responsePages: tests.responsePages,
+    results: tests.results, tablePages: tests.tablePages, responsePages: tests.responsePages, unread: tests.unread,
   };
 }
 
@@ -87,10 +87,16 @@ export function readOpinion(front) {
       else if (/^in our opinion,?\s*(?:except\s+for|with\s+the\s+exception)/i.test(s) || /^in our opinion,?\s*in\s+all\s+material\s+respects,?\s*(?:and\s+)?except\s+for/i.test(s)) value = 'qualified';
       else if (/^in our opinion\b[\s\S]{0,120}(?:in\s+all\s+material\s+respects|the\s+description)/i.test(s)) value = /\bexcept\s+for\s+the\s+(?:effects?|matters?|possible)/i.test(s) ? 'qualified' : 'unqualified';
       if (!value) continue;
-      const out = { value, page: i + 1, quote: s.slice(0, 300), basis: '', basisPage: 0 };
+      const out = { value, page: i + 1, quote: s.slice(0, 300), basis: '', basisPage: 0, conflict: false, emphasisPage: 0 };
+      const em = front.slice(0, i + 3).findIndex(x => /\bEmphasis\s+of\s+(?:a\s+)?Matter\b/i.test(x)); if (em >= 0) out.emphasisPage = em + 1;
+      // "Except for the matter ..." may come later in the opinion than its first sentence.
+      if (value === 'unqualified') { const whole = squash(t.slice(m.index) + ' ' + (front[i + 1] || '')).split(/\b(?:Restricted\s+Use|Emphasis\s+of|Other\s+Matter|Independence\s+and)\b/i)[0].slice(0, 3200); const e = /\bexcept\s+for\s+the\b[^.]{0,60}\b(?:effects?|matters?|modifications?|described|deviations?|exceptions?)\b[^.]*/i.exec(whole); if (e) { out.value = value = 'qualified'; out.quote = e[0].slice(0, 300); } }
+      // A section that explains a qualified opinion counts, even when the opinion sentence reads clean.
+      const head = front.slice(Math.max(0, i - 3), i + 2).map(x => /\bBasis\s+for\s+(Qualified|Adverse)\s+Opinion\b/.exec(x)).find(Boolean);
+      if (value === 'unqualified' && head) { out.value = value = head[1].toLowerCase(); out.conflict = true; }
       if (value !== 'unqualified') {
-        const joined = front.slice(Math.max(0, i - 3), i + 1).map((x, k) => ({ x, page: Math.max(0, i - 3) + k + 1 }));
-        for (const { x, page } of joined) { const b = /\bbasis\s+for\s+(?:qualified|adverse|modified)\s+opinion\b/i.exec(x); if (b) { out.basis = squash(x.slice(b.index + b[0].length, b.index + 1300)); out.basisPage = page; } }
+        const joined = front.slice(Math.max(0, i - 3), i + 2).map((x, k) => ({ x, page: Math.max(0, i - 3) + k + 1 }));
+        for (const { x, page } of joined) { const b = /\bbasis\s+for\s+(?:qualified|adverse|modified)\s+opinion\b|\bExplanatory\s+Paragraph\b/i.exec(x); if (b) { out.basis = squash(x.slice(b.index + b[0].length, b.index + 1300).replace(/^\W+/, '')); out.basisPage = page; } }
         if (!out.basis) for (const { x, page } of joined) { const b = /(?:states?\s+in\s+(?:its|the)\s+description|the\s+accompanying\s+description[^.]{0,80}states)/i.exec(x); if (b) { out.basis = squash(x.slice(Math.max(0, x.lastIndexOf('. ', b.index) + 2), b.index + 1100)); out.basisPage = page; break; } }
       }
       return out;
@@ -102,7 +108,7 @@ export function readOpinion(front) {
 
 /** @returns {Fact} */
 function readAuditor(front, full) {
-  const firm = /\b((?:[A-Z][\w&'.-]*,?\s+){1,5}(?:LLP|L\.L\.P\.|LLC|L\.L\.C\.|P\.?C\.?|PLLC|CPAs?|Ltd\.?))(?=[\s,.)]|$)/g;
+  const firm = /\b((?:[A-Z][\w&'.-]*,?\s+){1,5}(?:LLP|L\.L\.P\.|LLC|L\.L\.C\.|P\.?C\.?|PLLC|CPAs|Ltd\.?))(?=[\s,.)]|$)/g;
   const seen = new Map();
   for (let i = 0; i < Math.min(full.length, 14); i++) for (const m of full[i].matchAll(firm)) {
     const name = squash(m[1]).replace(/^(?:The|By|Of|To|And|Report|Prepared|From)\s+/i, ''); const near = full[i].slice(Math.max(0, m.index - 220), m.index + 220);
