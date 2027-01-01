@@ -23,9 +23,10 @@ The right-hand column is the reader after I fixed what these reports taught me. 
 - **First sealed set, 14 reports:** 18 of 18 failed tests found, 148 false alarms, nearly all on three table layouts it had never met. 16 of the 18 are in one report, by an auditor whose layout I already knew from the 16 reports I worked on.
 - **Second sealed set, 7 reports:** 10 of 10 found, 9 false alarms, all in one report.
 
-The tags `frozen-1` and `frozen-2` are the code as it was before I looked at each set.
 
-After that, a reviewer attacked the reader with made up reports and found layouts where it missed failed tests in silence, and rows with the wrong control number. Those cases are now in `test/`, and the page names every control it found no result for.
+After that, a reviewer attacked the reader with made up reports and found layouts where it missed failed tests in silence, and rows with the wrong control number. Those cases are now in `test/`, and the page names every control it found no result for. I then tried it on two more unseen reports. Neither had a failed test. One was read without a false alarm, the other gave 16, all from one sentence I had not met. These two are not in the table.
+
+The tags `frozen-1`, `frozen-2` and `frozen-3` are the code as it was before I looked at each set.
 
 Of the 77 failed tests Headstart did not list, 67 are a matter of wording. The other ten are in one report that does say "Exceptions noted", but pdf.js returns it in pieces ("Exception s   noted") and `src/pdftext.js` joins the pieces with spaces, so the search fails. Joining them by position, as `reader/layout.js` does, fixes that.
 

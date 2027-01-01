@@ -23,6 +23,7 @@ const NOTHING_HAPPENED = new RegExp(`(?:\\b(?:disclosed|noted|determined|confirm
 const LEFT_UNDONE = /^\s*(?:completed|signed|acknowledged|received|passed|attended|had)\b|\b(?:were|was|been|had|have)\s+(?:\w+\s+){0,2}?(?:reviewed|approved|performed|tested|revoked|resolved|remediated|documented|completed|maintained|provided|signed|acknowledged|followed|removed|assessed|monitored|evaluated|communicated|logged|scanned|checked)\b/i;
 const BY_OTHERS = /\bresponsibility\s+of\s+the\s+(?:subservice|user)\b|\b(?:implemented|maintained|managed|operated|performed|provided)\s+by\s+(?:the\s+|its\s+|an?\s+)?subservice\b|\bcarved?[- ]out\b/i;
 const NO_TEST = /^not\s+(?:tested|applicable)\b|^n\/a\b|^no\s+occurrences?\b|\bno\s+test(?:ing|s)?\b[^.]{0,60}\bperformed\b|\b(?:control|activity|test)\s+(?:(?:was|were|is)\s+)?not\s+tested\b|\bunable\s+to\s+(?:test|conclude|validate|determine)\b|\bcould\s*not\s+(?:be\s+)?(?:test(?:ed)?|conclude)\b|\b(?:control|activity)\s+(?:did\s+not|has\s+not|had\s+not)\s+(?:operated?|occur(?:red)?)\b(?!\s+(?:effectively|as|consistently|throughout))|\bdid\s+not\s+(?:occur|operate)\s+(?:during|in)\b|\bno\s+(?:occurrences?|instances?|events?\s+to\s+test|population)\b|\bno\s+samples?\s+(?:was|were)\s+available\s+to\s+test\b|\bcriterion\s+is\s+not\s+applicable\b|\bnot\s+(?:been\s+)?(?:triggered|invoked)\b/i;
+const NO_CAUSE = /\bcircumstances\b[^.]*\b(?:did\s+not|never)\s+(?:require|warrant|occur|arise)/i;
 const WIDE_NOTE = /^not\s+applicable\b|\bno\s+testing\b[^.]*\bperformed\b|\bresponsibility\s+of\s+the\s+(?:subservice|user)\b|\b(?:control|activity)\s+(?:was\s+)?not\s+tested\b|\bcriterion\s+is\s+not\s+applicable\b/i;
 const COUNTED = /\b\d+\s+(?:out\s+)?of\s+(?:the\s+)?\d+\b/i;
 const NO_EVIDENCE = /\b(?:did\s+not|was\s+not|were\s+not|could\s+not|unable\s+to)\s+(?:be\s+)?(?:provided?|maintain(?:ed)?|retain(?:ed)?|suppl(?:y|ied)|available)\b|\bnot\s+(?:provided|retained|maintained)\b|\bno\s+(?:population|evidence|documentation)\b[^.]*\bprovided\b/i;
@@ -36,6 +37,7 @@ const EXCEPTION = new RegExp(`\\b(?:${NOUN}\\s*(?::|${SEEN}|(?:is|was|were)\\s+$
 export function classify(text) {
   const t = squash(text);
   if (/^0$/.test(t) || CLEAN.test(t)) return 'clean';
+  if (NO_CAUSE.test(t) && !COUNTED.test(t)) return 'not-tested';
   if (CLEAN_START.test(t)) { const more = t.replace(CLEAN_START, ''); return HARMLESS.test(more) && !TURN.test(more) ? 'clean' : 'exception'; }
   if (COUNTED.test(t)) return 'exception';
   if (NO_TEST.test(t) && !/\bbecause\b/i.test(t)) return NO_EVIDENCE.test(t) ? 'no-evidence' : 'not-tested';
@@ -119,7 +121,7 @@ export function readResults(pages, sizes, skip = null) {
       if (s.x > col.left || (s.x > col.left - 25 && (s.x + s.r) / 2 > col.left + 8)) {
         if (isResultHeader(s.s) && (!cell || CLEAN.test(squash(cell.segs.map(q => q.s).join(' '))))) { close(); continue; }          // the heading again, further down the page
         const last = cell?.segs[cell.segs.length - 1];
-        const done = cell && CLEAN.test(squash(cell.segs.map(q => q.s).join(' '))) && /[.\]]$/.test(last.s) && (/^no\b/i.test(s.s) || s.y - last.b > s.h * 0.75);
+        const done = cell && CLEAN.test(squash(cell.segs.map(q => q.s).join(' '))) && /[.\]]$/.test(last.s) && /^no\b/i.test(s.s);
         const jump = last && last.page === s.page && (s.y - last.b > s.h * 2.4 || s.y < last.y - s.h * 2);
         if (cell && (done || jump)) close();
         cell ??= { segs: [] }; cell.segs.push(s);

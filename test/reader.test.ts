@@ -25,6 +25,7 @@ describe('one result cell', () => {
     ['5 of 8 risk assessments selected were not conducted.', 'exception'], ['The control did not operate effectively during the period.', 'exception'],
     ['The recovery plan was not tested during the period.', 'exception'], ['There was no formal risk assessment performed during the period.', 'exception'], ['We noted that no new hires completed security training.', 'exception'],
     ['Testing of the control activity disclosed that there were no serious incidents in the period.', 'not-tested'], ['Control did not operate during the period. No leavers.', 'not-tested'],
+    ['No deviations noted. Circumstances never required this control.', 'not-tested'],
     ['Not tested. Nobody left the company in the months covered.', 'not-tested'], ['Not applicable.', 'not-tested'], ['No samples were available to test.', 'not-tested'], ['This control is the responsibility of the subservice organization.', 'not-tested'],
     ['The organization did not provide a population of changes. Therefore, the auditor was unable to test this control.', 'no-evidence'], ['No population was provided.', 'no-evidence'],
   ])('%s', (text, kind) => expect(classify(text)).toBe(kind));

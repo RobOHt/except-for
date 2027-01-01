@@ -116,6 +116,6 @@ function readAuditor(front, full) {
     const v = seen.get(name.toLowerCase()) || { value: name, page: i + 1, quote: squash(near).slice(0, 160), score: 0 }; v.score += score; seen.set(name.toLowerCase(), v);
   }
   const title = full[0].toLowerCase().replace(/[^a-z0-9]/g, '');
-  const best = [...seen.values()].filter(v => v.score > 0 && !(title.length > 20 && title.includes(v.value.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 9)) && !/audit|assur|cpa/i.test(v.value))).sort((a, b) => b.score - a.score)[0];
+  const best = [...seen.values()].filter(v => v.score > 0 && full.slice(14).filter(x => x.includes(v.value.split(/[ ,]/)[0] + ' ') || x.includes(v.value.split(/[ ,]/)[0] + "'")).length < full.length * 0.15 + (/audit|assur|cpa|attest|advis/i.test(v.value) ? full.length : 0) && !(title.includes(v.value.toLowerCase().replace(/,?\s*(?:llc|llp|ltd|pllc|p\.?c)\.?$/, '').replace(/[^a-z0-9]/g, '')) && !/audit|assur|cpa/i.test(v.value))).sort((a, b) => b.score - a.score)[0];
   return best ? { value: best.value, page: best.page, quote: best.quote } : null;
 }
