@@ -24,21 +24,23 @@ export function segments(/** @type {Page} */ page, n) {
   return out.filter(s => s.s);
 }
 
-/** Drops page headers and footers: the same words at the same height on many pages. */
-export function dropRunningText(/** @type {Seg[][]} */ pages) {
+/** Drops page headers and footers: the same words in the same spot of the margin on many pages. */
+export function dropRunningText(/** @type {Seg[][]} */ pages, /** @type {{ height: number }[]} */ sizes) {
   const key = s => `${Math.round(s.y / 4)}|${s.s.replace(/\d+/g, '#')}`;
   const seen = new Map();
   for (const p of pages) for (const k of new Set(p.map(key))) seen.set(k, (seen.get(k) || 0) + 1);
   const limit = Math.max(4, pages.length * 0.25);
-  const edge = (s, p) => { const last = Math.max(...p.map(q => q.b)); const first = Math.min(...p.map(q => q.y)); return s.y < first + 60 || s.b > last - 60; };
-  return pages.map(p => p.filter(s => !(edge(s, p) && ((seen.get(key(s)) >= limit && !HEADER_WORDS.test(s.s)) || /^(?:page\s*)?\d{1,3}(?:\s*(?:\||of)\s*\d{0,3})?$/i.test(s.s)))));
+  const margin = (s, i) => s.y < sizes[i].height * 0.13 || s.b > sizes[i].height * 0.87;
+  return pages.map((p, i) => p.filter(s => !margin(s, i) || KEEP.test(s.s) || !(seen.get(key(s)) >= limit || PAGE_NO.test(s.s))));
 }
-const HEADER_WORDS = /\b(?:results?|tests?|controls?|criteria)\b/i;
+const KEEP = /\b(?:results?|tests?|controls?|criteria|noted|exceptions?|deviations?)\b|^no\b/i;
+const PAGE_NO = /^(?:page\s*)?(?:\|\s*)?\d{1,3}(?:\s*(?:\||of)\s*\d{0,3})?$/i;
 
 const RESULT_HEADER = /^(?:(?:auditor'?s?|service auditor'?s?|summary of)\s+)?(?:tests?|testing)\s+results?(?:\s+of\s+controls?)?$|^results?\s+of\s+(?:the\s+)?(?:(?:service\s+)?auditor'?s?\s+)?(?:tests?|testing)(?:\s+of\s+controls?)?(?:\s+performed)?$|^results?$|^(?:test(?:ing)?\s+)?(?:results?|conclusion)(?:\s+of\s+test(?:s|ing)?)?$/i;
 const OTHER_HEADER = /\b(?:controls?|criteria|criterion|tests?|procedures?|activity|activities|ref|description)\b/i;
 
 /** The "Test Results" cell of a table header, if this page has one. It may be wrapped over several lines. */
+export const isResultHeader = s => RESULT_HEADER.test(s);
 export function resultHeader(/** @type {Seg[]} */ segs) {
   for (let i = 0; i < segs.length; i++) {
     let s = '', box = null;
@@ -74,4 +76,10 @@ export function columnLeft(/** @type {Seg[][]} */ pages, header, width) {
   while (x > 0 && ink[x] <= quiet) x--;           // onto the text of the column
   while (x > 0 && ink[x] > quiet) x--;            // and off its left side
   return x > 0 ? x : null;
+}
+
+/** Right edge of the results column, when another column follows it ("Applicable Criteria", "Response"). */
+export function columnRight(/** @type {Seg[]} */ segs, header) {
+  const next = segs.filter(s => s.x > header.r + 4 && s.b > header.y - 30 && s.y < header.b + 30 && s.s.length < 60 && !/^\d+$/.test(s.s)).sort((a, b) => a.x - b.x)[0];
+  return next ? (header.r + next.x) / 2 : Infinity;
 }

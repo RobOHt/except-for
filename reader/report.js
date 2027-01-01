@@ -14,7 +14,7 @@ const CATS = [['security', /\bsecurity\b/i], ['availability', /\bavailability\b/
 /** @param {import('./pdf.js').Page[]} geometry */
 export function readReport(geometry) {
   const raw = geometry.map((p, i) => segments(p, i + 1));
-  const pages = dropRunningText(raw);
+  const pages = dropRunningText(raw, geometry);
   const text = pages.map(p => squash(p.map(s => s.s).join(' ')));
   const full = raw.map(p => squash(p.map(s => s.s).join(' ')));
   const chars = text.reduce((n, t) => n + t.length, 0);
@@ -106,7 +106,7 @@ function readAuditor(front, full) {
   const seen = new Map();
   for (let i = 0; i < Math.min(full.length, 14); i++) for (const m of full[i].matchAll(firm)) {
     const name = squash(m[1]).replace(/^(?:The|By|Of|To|And|Report|Prepared|From)\s+/i, ''); const near = full[i].slice(Math.max(0, m.index - 220), m.index + 220);
-    const score = (/\b(?:audit|assurance|cpa|attest|advisory)/i.test(name) ? 3 : 0) + (/certified\s+public|service\s+auditor|license|sincerely/i.test(near) ? 1 : 0);
+    const score = (/\b(?:audit|assurance|cpa|attest|advisory|advisors)/i.test(name) ? 3 : 0) + (/certified\s+public|service\s+auditor/i.test(near) ? 1 : 0);
     const v = seen.get(name.toLowerCase()) || { value: name, page: i + 1, quote: squash(near).slice(0, 160), score: 0 }; v.score += score; seen.set(name.toLowerCase(), v);
   }
   const title = full[0].toLowerCase().replace(/[^a-z0-9]/g, '');

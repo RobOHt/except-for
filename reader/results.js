@@ -3,11 +3,11 @@
 // The idea: do not look for the word "exception". Read every result the auditor wrote, set aside the
 // ones that say nothing was found, and show the rest. Auditors phrase a clean result in a handful of
 // ways. They phrase a finding in any way they like.
-import { squash, resultHeader, columnLeft } from './layout.js';
+import { squash, resultHeader, isResultHeader, columnLeft, columnRight } from './layout.js';
 
 /** @typedef {import('./layout.js').Seg} Seg */
 /** @typedef {'clean'|'exception'|'no-evidence'|'not-tested'} Kind */
-/** @typedef {{ kind: Kind, text: string, criterion: string, control: string, test: string, page: number, boxes: { page: number, x: number, y: number, r: number, b: number }[] }} Result */
+/** @typedef {{ kind: Kind, text: string, criterion: string, control: string, test: string, detail?: string, page: number, boxes: { page: number, x: number, y: number, r: number, b: number }[] }} Result */
 
 const NOUN = '(?:exceptions?|deviations?|issues?|findings?)';
 const SEEN = '(?:noted|identified|found|observed|reported|detected)';
@@ -17,8 +17,8 @@ const TURN = /\b(?:however|except|but|although|not|fail(?:ed|ure)?|with(?:out)? 
 // "no incidents occurred" means there was nothing to test. "no review was performed" is a finding.
 const QUIET = '(?:incidents?|requests?|changes?|breach(?:es)?|failures?|deviations?|disposals?|terminations?|terminated|gaps?|vulnerabilit(?:y|ies)|deletions?|disasters?|violations?|events?|(?:new\\s+)?hires?|new\\s+(?:employees?|contractors?|vendors?|customers?)|purchases?|transfers?|outages?|threats?|restor(?:es|ations?)|alerts?|complaints?|disclosures?|activations?)';
 const NOTHING_HAPPENED = new RegExp(`\\b(?:disclosed|noted|determined|confirmed|inquiry|indicated)\\s+that\\s+(?:there\\s+(?:were|was)\\s+)?no\\s+(?:[\\w/,'-]+\\s+){0,5}?${QUIET}\\b`, 'i');
-const NOT_TESTED = /\b(?:responsibility\s+of\s+the\s+(?:subservice|user)\b|not\s+tested|no\s+test(?:ing|s)?\s+(?:was|were|of\s+operating\s+effectiveness)?|unable\s+to\s+(?:test|determine|conclude|validate)|(?:could|can)\s*not\s+(?:be\s+)?(?:test(?:ed)?|conclude|determine)|did\s+not\s+(?:operate|occur)\b|no\s+(?:occurrences?|instances?|events?|activity|population|samples?)\b|there\s+(?:were|was)\s+no\b|not\s+applicable|n\/a\b|carved?[- ]out|control\s+has\s+not\s+operated|not\s+(?:been\s+)?(?:triggered|invoked))/i;
-const WIDE_NOTE = /\bno\s+testing\b[^.]*\bperformed\b|\bresponsibility\s+of\s+the\s+(?:subservice|user)\b|\bnot\s+tested\b/i;
+const NOT_TESTED = /\b(?:responsibility\s+of\s+the\s+(?:subservice|user)\b|(?:implemented|maintained|managed|operated|performed|provided)\s+by\s+(?:the\s+|its\s+|a\s+)?subservice\b|not\s+tested|no\s+test(?:ing|s)?\s+(?:was|were|of\s+operating\s+effectiveness)?|unable\s+to\s+(?:test|determine|conclude|validate)|(?:could|can)\s*not\s+(?:be\s+)?(?:test(?:ed)?|conclude|determine)|did\s+not\s+(?:operate|occur)\b|no\s+(?:occurrences?|instances?|events?|activity|population|samples?)\b|there\s+(?:were|was)\s+no\b|not\s+applicable|n\/a\b|carved?[- ]out|control\s+has\s+not\s+operated|not\s+(?:been\s+)?(?:triggered|invoked))/i;
+const WIDE_NOTE = /\bno\s+testing\b[^.]*\bperformed\b|\bresponsibility\s+of\s+the\s+(?:subservice|user)\b|\bnot\s+tested\b|\bcriterion\s+is\s+not\s+applicable\b/i;
 const COUNTED = /\b\d+\s+of\s+(?:the\s+)?\d+\b/i;
 const NO_EVIDENCE = /\b(?:did\s+not|was\s+not|were\s+not|could\s+not|unable\s+to)\s+(?:be\s+)?(?:provided?|maintain(?:ed)?|retain(?:ed)?|suppl(?:y|ied)|available)\b/i;
 const EXCEPTION = new RegExp(`\\b(?:${NOUN}\\s*(?::|${SEEN}|(?:is|was|were)\\s+${SEEN}))`, 'i');
@@ -29,6 +29,7 @@ export function classify(text) {
   if (CLEAN.test(t)) return 'clean';
   if (CLEAN_START.test(t) && !TURN.test(t.replace(CLEAN_START, ''))) return 'clean';
   const rest = t.replace(new RegExp(`\\bno\\s+(?:relevant\\s+|other\\s+|further\\s+)?${NOUN}(?:\\s+(?:were|was))?\\s+${SEEN}\\b`, 'gi'), ' ');
+  if (/^(?:no\s+occurrences?|not\s+tested|not\s+applicable|no\s+testing\s+(?:was\s+)?performed)\b/i.test(t)) return 'not-tested';
   if (EXCEPTION.test(rest)) return 'exception';
   if (NOTHING_HAPPENED.test(t)) return 'not-tested';
   // a count of misses next to "unable to test" is still a finding
@@ -39,6 +40,7 @@ export function classify(text) {
 const ID = /^((?:CC|PI|A|C|P)\s?\d{1,2}\.\d{1,2})((?:[.\-]\s?(?:\d{1,2}|[A-Z]{1,2}))*)(?![\w.]*\d)/;
 const RULE_ID = /^(?:§\s*)?(16[04]\.\d{3}\s?(?:\([\w]{1,4}\)\s?)*)/;
 const OWN_ID = /^([A-Z]{2,8}[- ]?\d{1,3}(?:\.\d{1,2}){0,2})\b/;
+const BARE_ID = /^([1-9])\.(\d)\.(\d{1,2})$/; // "1.4.2" under a heading such as "1.0 Control environment"
 const isCriterion = id => /^(?:CC[1-9]\.[1-9]|A1\.[1-3]|C1\.[12]|PI1\.[1-5]|P[1-8]\.[1-9])$/.test(id);
 
 /**
@@ -48,19 +50,23 @@ const isCriterion = id => /^(?:CC[1-9]\.[1-9]|A1\.[1-3]|C1\.[12]|PI1\.[1-5]|P[1-
 export function readResults(pages, sizes) {
   // 1. which pages carry a results table, and where its last column starts
   const heads = pages.map(p => resultHeader(p));
-  /** @type {({ left: number, top: number, head: any } | null)[]} */ const cols = pages.map(() => null);
+  /** @type {({ left: number, right: number, top: number, head: any } | null)[]} */ const cols = pages.map(() => null);
   heads.forEach((h, i) => {
     if (!h) return;
     // every page with the same heading in the same place counts, so one wide row cannot hide the gap
     const same = heads.map((o, j) => (o && Math.abs(o.x - h.x) < 3 && Math.abs(o.r - h.r) < 3 && sizes[j].width === sizes[i].width ? j : -1)).filter(j => j >= 0);
     const left = columnLeft(same.map(j => pages[j].filter(s => s.y > heads[j].b)), h, sizes[i].width);
-    if (left != null) cols[i] = { left, top: h.b, head: h };
+    if (left == null) return;
+    const right = columnRight(pages[i], h);
+    // body text starts a little left of a centred heading, so measure the next column by its own text
+    const next = right === Infinity ? [] : same.flatMap(j => pages[j].filter(s => s.y > heads[j].b && s.x > right - 30 && s.x > h.r - 10)).map(s => s.x).sort((a, b) => a - b);
+    cols[i] = { left, right: next.length ? Math.min(right, next[0] - 2) : right, top: h.b, head: h };
   });
   // a table that runs on without repeating its heading
   for (let i = 1; i < pages.length; i++) if (!cols[i] && cols[i - 1] && sizes[i].width === sizes[i - 1].width) {
-    const left = cols[i - 1].left; const inCol = pages[i].filter(s => s.x > left);
+    const { left, right } = cols[i - 1]; const inCol = pages[i].filter(s => s.x > left);
     const crossing = pages[i].filter(s => s.x < left - 2 && s.r > left + 8).length;
-    if (inCol.length && crossing <= Math.max(2, pages[i].length * 0.08)) cols[i] = { left, top: 0, head: null };
+    if (inCol.length && crossing <= Math.max(2, pages[i].length * 0.08)) cols[i] = { left, right, top: 0, head: null };
   }
 
   // 2. walk the pages in drawing order and collect each run of text inside the column
@@ -73,7 +79,7 @@ export function readResults(pages, sizes) {
     const page = cell.segs[0].page, segs = cell.segs; cell = null;
     if (!/[a-z]{2}/i.test(text) || /^(?:test\s+)?results?(?:\s+of\s+tests?)?$/i.test(text)) return;
     // a cell cut in two by the end of a page
-    if (open && open.page === page - 1 && freshPage && !/^(?:no|none|not)\b/i.test(text)) {
+    if (open && open.page === page - 1 && (freshPage || /^[a-z]/.test(text)) && !/^(?:no|none|not)\b/i.test(text)) {
       open.text = squash(open.text + ' ' + text); open.kind = classify(open.text); open.boxes.push(...boxes(segs)); open.test = squash(open.test + ' ' + row.join(' ')).slice(-900);
       open = { ...open }; results[results.length - 1] = open; open = null; freshPage = false; row = []; return;
     }
@@ -90,8 +96,10 @@ export function readResults(pages, sizes) {
     freshPage = true;
     wide = [];
     for (const s of inRows(segs, col.left)) {
+      if (s.x > col.right) { if (cell) close(); continue; }
       if (s.y < col.top && s.page === i + 1 && col.head) continue;
       if (s.x > col.left || (s.x > col.left - 25 && (s.x + s.r) / 2 > col.left + 8)) {
+        if (isResultHeader(s.s) && (!cell || CLEAN.test(squash(cell.segs.map(q => q.s).join(' '))))) { close(); continue; }          // the heading again, further down the page
         const last = cell?.segs[cell.segs.length - 1];
         const done = cell && CLEAN.test(squash(cell.segs.map(q => q.s).join(' '))) && /[.\]]$/.test(last.s);
         const jump = last && last.page === s.page && (s.y - last.b > s.h * 2.4 || s.y < last.y - s.h * 2);
@@ -114,16 +122,44 @@ export function readResults(pages, sizes) {
       if (m) {
         const id = m[1].replace(/\s/g, '');
         if (isCriterion(id)) { criterion = id; control = m[2] ? (m[1] + m[2]).replace(/\s/g, '') : ''; freshPage = false; }
+      } else if (BARE_ID.test(s.s) && s.x < sizes[i].width * 0.2) { const b = BARE_ID.exec(s.s); control = s.s; const id = `CC${b[1]}.${b[2]}`; criterion = isCriterion(id) ? id : ''; freshPage = false;
       } else if (RULE_ID.test(s.s)) { criterion = ''; control = squash(RULE_ID.exec(s.s)[1]); freshPage = false;
       } else if (s.x < sizes[i].width * 0.4) { const o = OWN_ID.exec(s.s); if (o && s.s.length < 24 && !/^(?:AES|TLS|SSL|SHA|RSA|SOC|ISO|NIST|FIPS|PCI|TSP|COSO)\b/i.test(o[1])) { control = o[1]; freshPage = false; } }
       row.push(s.s);
     }
   });
   close();
+  if (!results.length) labelled(pages, results);
+  for (const r of results) if (r.kind === 'exception' && r.text.length < 40) r.detail = detailFrom(r.test);
   return { results, tablePages: cols.map((c, i) => (c && !responses.has(i + 1) ? i + 1 : 0)).filter(Boolean), responsePages: [...responses] };
 }
 
-const idAt = s => ID.test(s.s) || RULE_ID.test(s.s);
+/** Some auditors write only "Exceptions noted." and put what they found at the end of the test's own text. */
+function detailFrom(test) {
+  const all = test.split(/(?<=[.!?])\s+(?=[A-Z])/);
+  const hit = all.filter(t => /\b(?:not|no|without|late|failed|missing|lacked|exceeded|un\w+ed)\b/i.test(t) && /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|noted|sampled?)\b/i.test(t));
+  return hit.pop() || '';
+}
+
+/** Reports without a table: each control is a block of text with a "Results" line above the verdict. */
+function labelled(pages, results) {
+  let criterion = '', control = '';
+  pages.forEach((segs, i) => {
+    for (let k = 0; k < segs.length; k++) {
+      const s = segs[k]; const own = OWN_ID.exec(s.s), m = ID.exec(s.s);
+      if (m && isCriterion(m[1].replace(/\s/g, ''))) { criterion = m[1].replace(/\s/g, ''); control = (m[1] + (m[2] || '')).replace(/\s/g, ''); } else if (own && s.s.length < 90) control = own[1];
+      const c = /criteria\s*:\s*((?:CC|PI|A|C|P)\d\.\d)/i.exec(s.s); if (c) criterion = c[1];
+      const label = /^(?:\S ){3,}\S$/.test(s.s) ? s.s.replace(/ /g, '') : s.s; // letter-spaced capitals
+      if (!/^(?:test\s*)?results?(?:\s+of\s+test(?:s|ing))?\s*:?$/i.test(label)) continue;
+      const got = [];
+      for (let j = k + 1; j < segs.length; j++) { const n = segs[j], prev = got[got.length - 1] || s; if (n.y - prev.b > n.h * 1.9 || n.y < s.y || OWN_ID.test(n.s) && got.length) break; got.push(n); }
+      const text = squash(got.map(g => g.s).join(' '));
+      if (/[a-z]{2}/i.test(text)) results.push({ kind: classify(text), text, criterion, control, test: '', page: i + 1, boxes: boxes(got) });
+    }
+  });
+}
+
+const idAt = s => ID.test(s.s) || BARE_ID.test(s.s) || RULE_ID.test(s.s);
 
 /**
  * Most reports draw a table row by row. Some draw a page column by column, which would glue the
