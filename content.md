@@ -31,7 +31,7 @@ One square per failed test, one row per report. The other 22 reports had none.
 ## sealed
 I wrote the rules on 16 reports and kept the rest sealed. On the first 14 sealed reports the reader found all 18 failed tests, and raised 148 false alarms, nearly all on three table layouts it had never met. 16 of those 18 were in one report, by an auditor whose layout I already knew. I fixed the false alarms and opened seven more: 10 of 10 found, 9 false alarms, all in one report. Those are fixed too, so the chart shows a reader that has now seen every report in it.
 
-Then someone else tried to break it with made up reports, and could: on a few layouts it missed failed tests without a word. Those are fixed and are now tests in the code. It also names any control it found no result for.
+Then I had a separate AI agent try to break it with made up reports, and it could: on a few layouts it missed failed tests without a word. Those are fixed and are now tests in the code. It also names any control it found no result for.
 
 ## effect
 It matters for the result. Headstart gives 46 readings for each report, 1,702 in all. If nobody corrects its form by hand, 158 of them change once the right findings, scope and report type are filled in, and 49 that carried no warning turn into "Exception noted". It also doesn't tell you when the auditor's opinion was qualified, which it was in four of the 37.

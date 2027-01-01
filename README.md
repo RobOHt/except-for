@@ -24,7 +24,7 @@ The right-hand column is the reader after I fixed what these reports taught me. 
 - **Second sealed set, 7 reports:** 10 of 10 found, 9 false alarms, all in one report.
 
 
-After that, a reviewer attacked the reader with made up reports and found layouts where it missed failed tests in silence, and rows with the wrong control number. Those cases are now in `test/`, and the page names every control it found no result for. I then tried it on two more unseen reports. Neither had a failed test. One was read without a false alarm, the other gave 16, all from one sentence I had not met. These two are not in the table.
+After that, a separate AI agent, told only to break it, attacked the reader with made up reports and found layouts where it missed failed tests in silence, and rows with the wrong control number. Those cases are now in `test/`, and the page names every control it found no result for. I then tried it on two more unseen reports. Neither had a failed test. One was read without a false alarm, the other gave 16, all from one sentence I had not met. These two are not in the table.
 
 The tags `frozen-1`, `frozen-2` and `frozen-3` are the code as it was before I looked at each set.
 
